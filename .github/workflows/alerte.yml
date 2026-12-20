@@ -8,9 +8,14 @@ on:
 permissions:
   actions: write
 
+concurrency:
+  group: alerte
+  cancel-in-progress: false
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Verifier la page
         env:
@@ -18,26 +23,23 @@ jobs:
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GH_TOKEN: ${{ github.token }}
           URL: "https://billetterie.nimesolympiqueensemble.fr/fr"
-          MOT1: "nimes"
-          MOT2: "toulon"
+          MOTCLE: "toulon"
+          NB_NOTIFS: "20"
+          PAUSE: "10"
         run: |
           set +e
           curl -sS -L --max-time 30 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" -H "Accept-Language: fr-FR,fr;q=0.9" -o page.html -w "Code HTTP : %{http_code}\n" "$URL"
-          echo "Debut de la reponse :"
-          head -c 300 page.html
-          echo ""
           tr 'A-Z' 'a-z' < page.html > page_min.txt
           echo "Taille de la page :"
           wc -c < page_min.txt
-          grep -q "$MOT1" page_min.txt
-          R1=$?
-          grep -q "$MOT2" page_min.txt
-          R2=$?
-          if [ "$R1" -eq 0 ] && [ "$R2" -eq 0 ]; then
-            echo "Mots trouves, envoi Telegram"
-            curl -sS "https://api.telegram.org/bot$TOKEN/sendMessage" -d chat_id="$CHAT_ID" -d text="Billetterie : mots-cles trouves ! $URL"
-            echo ""
+          if grep -q "$MOTCLE" page_min.txt; then
+            echo "Mot-cle trouve : desactivation du workflow puis envoi des notifications"
             gh workflow disable alerte-billets --repo "${{ github.repository }}"
+            for i in $(seq 1 "$NB_NOTIFS"); do
+              curl -sS "https://api.telegram.org/bot$TOKEN/sendMessage" -d chat_id="$CHAT_ID" -d text="ALERTE BILLETS ($i/$NB_NOTIFS) : $MOTCLE detecte sur la billetterie ! $URL" > /dev/null
+              if [ "$i" -lt "$NB_NOTIFS" ]; then sleep "$PAUSE"; fi
+            done
+            echo "Notifications terminees"
           else
             echo "Rien pour l'instant"
           fi

@@ -21,13 +21,4 @@ jobs:
           MOT1: "nimes"
           MOT2: "toulon"
         run: |
-          PAGE=$(curl -sL -A "Mozilla/5.0" "$URL" | tr 'A-Z' 'a-z')
-          echo "Taille de la page : ${#PAGE} caractères"
-          if echo "$PAGE" | grep -q "$MOT1" && echo "$PAGE" | grep -q "$MOT2"; then
-            curl -s "https://api.telegram.org/bot$TOKEN/sendMessage" \
-              -d chat_id="$CHAT_ID" \
-              -d text="🎟️ Mots-clés trouvés sur la billetterie ! $URL"
-            gh workflow disable "${{ github.workflow }}" --repo "${{ github.repository }}"
-          else
-            echo "Rien pour l'instant"
-          fi
+          CODE=$(curl -sL -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)

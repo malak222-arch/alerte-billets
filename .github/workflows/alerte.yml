@@ -1,0 +1,33 @@
+name: alerte-billets
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier la page
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ github.token }}
+          URL: "https://billetterie.nimesolympiqueensemble.fr/fr"
+          MOT1: "nimes"
+          MOT2: "toulon"
+        run: |
+          PAGE=$(curl -sL -A "Mozilla/5.0" "$URL" | tr 'A-Z' 'a-z')
+          echo "Taille de la page : ${#PAGE} caractères"
+          if echo "$PAGE" | grep -q "$MOT1" && echo "$PAGE" | grep -q "$MOT2"; then
+            curl -s "https://api.telegram.org/bot$TOKEN/sendMessage" \
+              -d chat_id="$CHAT_ID" \
+              -d text="🎟️ Mots-clés trouvés sur la billetterie ! $URL"
+            gh workflow disable "${{ github.workflow }}" --repo "${{ github.repository }}"
+          else
+            echo "Rien pour l'instant"
+          fi

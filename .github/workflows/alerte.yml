@@ -2,7 +2,7 @@ name: alerte-billets
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "3,33 * * * *"
   workflow_dispatch:
 
 concurrency:
@@ -12,30 +12,37 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 58
     steps:
-      - name: Verifier la page
+      - name: Surveiller la page
         env:
           TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           URL: "https://billetterie.nimesolympiqueensemble.fr/fr"
-          MOTCLE: "montpellier"
+          MOTCLE: "toulon"
           NB_NOTIFS: "20"
           PAUSE: "10"
+          DUREE: "3000"
+          INTERVALLE: "60"
         run: |
           set +e
-          curl -sS -L --max-time 30 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" -H "Accept-Language: fr-FR,fr;q=0.9" -o page.html -w "Code HTTP : %{http_code}\n" "$URL"
-          tr 'A-Z' 'a-z' < page.html > page_min.txt
-          echo "Taille de la page :"
-          wc -c < page_min.txt
-          if grep -q "$MOTCLE" page_min.txt; then
-            echo "Mot-cle trouve : envoi des notifications"
-            for i in $(seq 1 "$NB_NOTIFS"); do
-              curl -sS "https://api.telegram.org/bot$TOKEN/sendMessage" -d chat_id="$CHAT_ID" -d text="ALERTE BILLETS ($i/$NB_NOTIFS) : $MOTCLE detecte sur la billetterie ! $URL" > /dev/null
-              if [ "$i" -lt "$NB_NOTIFS" ]; then sleep "$PAUSE"; fi
-            done
-            echo "Notifications terminees"
-          else
-            echo "Rien pour l'instant"
-          fi
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+          while [ "$SECONDS" -lt "$DUREE" ]; do
+            rm -f page.html
+            CODE=$(curl -sS -L --max-time 20 -A "$UA" -H "Accept-Language: fr-FR,fr;q=0.9" -o page.html -w "%{http_code}" "$URL")
+            tr 'A-Z' 'a-z' < page.html > page_min.txt 2>/dev/null
+            TAILLE=$(wc -c < page_min.txt)
+            echo "$(date +%H:%M:%S) - HTTP $CODE - taille $TAILLE"
+            if grep -q "$MOTCLE" page_min.txt; then
+              echo "Mot-cle trouve : envoi des notifications"
+              for i in $(seq 1 "$NB_NOTIFS"); do
+                curl -sS "https://api.telegram.org/bot$TOKEN/sendMessage" -d chat_id="$CHAT_ID" -d text="ALERTE BILLETS ($i/$NB_NOTIFS) : $MOTCLE detecte sur la billetterie ! $URL" > /dev/null
+                if [ "$i" -lt "$NB_NOTIFS" ]; then sleep "$PAUSE"; fi
+              done
+              sleep 110
+            else
+              sleep "$INTERVALLE"
+            fi
+          done
+          echo "Fin de la session de surveillance"
           exit 0

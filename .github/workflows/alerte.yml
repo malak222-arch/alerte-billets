@@ -12,7 +12,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Vérifier la page
+      - name: Verifier la page
         env:
           TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -21,4 +21,24 @@ jobs:
           MOT1: "nimes"
           MOT2: "toulon"
         run: |
-          CODE=$(curl -sL -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)
+          set +e
+          curl -sS -L --max-time 30 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" -H "Accept-Language: fr-FR,fr;q=0.9" -o page.html -w "Code HTTP : %{http_code}\n" "$URL"
+          echo "Debut de la reponse :"
+          head -c 300 page.html
+          echo ""
+          tr 'A-Z' 'a-z' < page.html > page_min.txt
+          echo "Taille de la page :"
+          wc -c < page_min.txt
+          grep -q "$MOT1" page_min.txt
+          R1=$?
+          grep -q "$MOT2" page_min.txt
+          R2=$?
+          if [ "$R1" -eq 0 ] && [ "$R2" -eq 0 ]; then
+            echo "Mots trouves, envoi Telegram"
+            curl -sS "https://api.telegram.org/bot$TOKEN/sendMessage" -d chat_id="$CHAT_ID" -d text="Billetterie : mots-cles trouves ! $URL"
+            echo ""
+            gh workflow disable alerte-billets --repo "${{ github.repository }}"
+          else
+            echo "Rien pour l'instant"
+          fi
+          exit 0

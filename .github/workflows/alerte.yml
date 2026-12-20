@@ -19,7 +19,7 @@ jobs:
           TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           URL: "https://billetterie.nimesolympiqueensemble.fr/fr"
-          MOTCLE: "toulon"
+          MOTCLE: "montpellier"
           NB_NOTIFS: "20"
           PAUSE: "10"
           DUREE: "3000"

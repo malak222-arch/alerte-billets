@@ -10,10 +10,19 @@ jobs:
       - name: Afficher la zone du match
         run: |
           curl -sS -L --max-time 30 -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36" -H "Accept-Language: fr-FR,fr;q=0.9" -o page.html -w "HTTP %{http_code}\n" "https://billetterie.nimesolympiqueensemble.fr/fr"
-          tr '\n' ' ' < page.html > une_ligne.html
-          echo "Taille :"
-          wc -c < une_ligne.html
-          echo "Nombre de montpellier :"
-          grep -o -i 'montpellier' une_ligne.html | wc -l
-          echo "=== Contexte ==="
-          grep -o -i '.\{0,700\}montpellier.\{0,1200\}' une_ligne.html | head -c 6000
+          python3 - <<'PY'
+          import re
+          t = open('page.html', encoding='utf-8', errors='replace').read()
+          t = re.sub(r'\s+', ' ', t)
+          pos = [m.start() for m in re.finditer('montpellier', t, re.I)]
+          print("Positions :", pos)
+          print("Nombre de disabled dans la page :", len(re.findall('disabled', t, re.I)))
+          print()
+          print("=== Court extrait autour de chaque occurrence ===")
+          for i, p in enumerate(pos):
+              print(i + 1, ":", t[max(0, p - 120):p + 160])
+              print()
+          print("=== Grand extrait autour de la premiere occurrence ===")
+          p = pos[0] if pos else 0
+          print(t[max(0, p - 600):p + 1800])
+          PY

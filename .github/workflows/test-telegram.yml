@@ -1,0 +1,17 @@
+name: test-telegram
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Envoyer un message de test
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          REP=$(curl -sS "https://api.telegram.org/bot$TOKEN/sendMessage" --data-urlencode "chat_id=$CHAT_ID" --data-urlencode "text=Test : les notifications fonctionnent")
+          echo "Telegram : $(echo "$REP" | grep -o '"ok":[a-z]*' | head -1) $(echo "$REP" | grep -o '"description":"[^"]*"' | head -1)"
+          echo "$REP" | grep -q '"ok":true'

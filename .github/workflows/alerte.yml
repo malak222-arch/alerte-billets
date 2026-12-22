@@ -26,8 +26,9 @@ jobs:
           URL_MATCH: "https://billetterie.nimesolympiqueensemble.fr/fr/evenement/99/details"
           NB_NOTIFS: "20"
           PAUSE: "10"
-          DUREE: "3000"
+          DUREE: "2700"
           INTERVALLE: "60"
+          SEUIL_AVEUGLE: "10"
         run: |
           set +e
           UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
@@ -70,8 +71,15 @@ jobs:
               raise SystemExit(10)
           if page_ok and terminee == 0:
               raise SystemExit(11)
+          if (not etats) or (not page_ok):
+              raise SystemExit(2)
           raise SystemExit(0)
           PY
+          envoyer() {
+            curl -sS "https://api.telegram.org/bot$TOKEN/sendMessage" --data-urlencode "chat_id=$CHAT_ID" --data-urlencode "text=$1"
+          }
+          AVEUGLE=0
+          PREVENU=0
           while [ "$SECONDS" -lt "$DUREE" ]; do
             : > page.html
             : > event.html
@@ -80,6 +88,17 @@ jobs:
             RESULTAT=$(python3 check.py)
             RC=$?
             echo "$(date +%H:%M:%S) - $RESULTAT"
+            if [ "$RC" -eq 2 ]; then
+              AVEUGLE=$((AVEUGLE + 1))
+            else
+              AVEUGLE=0
+              PREVENU=0
+            fi
+            if [ "$AVEUGLE" -ge "$SEUIL_AVEUGLE" ] && [ "$PREVENU" -eq 0 ]; then
+              PREVENU=1
+              echo "Surveillance aveugle depuis $AVEUGLE verifications : avertissement envoye"
+              envoyer "ATTENTION : la surveillance ne lit plus correctement la billetterie depuis plusieurs minutes. Regarde les journaux GitHub." > /dev/null
+            fi
             if [ "$RC" -eq 10 ] || [ "$RC" -eq 11 ]; then
               if [ "$RC" -eq 10 ]; then
                 MSG="le bouton du match Nimes - Montpellier est devenu actif"
@@ -88,7 +107,10 @@ jobs:
               fi
               echo "Changement detecte : envoi des notifications"
               for i in $(seq 1 "$NB_NOTIFS"); do
-                curl -sS "https://api.telegram.org/bot$TOKEN/sendMessage" --data-urlencode "chat_id=$CHAT_ID" --data-urlencode "text=ALERTE BILLETS ($i/$NB_NOTIFS) : $MSG ! $URL_MATCH" > /dev/null
+                REP=$(envoyer "ALERTE BILLETS ($i/$NB_NOTIFS) : $MSG ! $URL_MATCH")
+                if [ "$i" -eq 1 ]; then
+                  echo "Telegram : $(echo "$REP" | grep -o '"ok":[a-z]*' | head -1) $(echo "$REP" | grep -o '"description":"[^"]*"' | head -1)"
+                fi
                 if [ "$i" -lt "$NB_NOTIFS" ]; then sleep "$PAUSE"; fi
               done
               sleep 110

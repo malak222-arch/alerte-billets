@@ -83,11 +83,13 @@ jobs:
           while [ "$SECONDS" -lt "$DUREE" ]; do
             : > page.html
             : > event.html
-            curl -sS -L --max-time 20 -A "$UA" -H "Accept-Language: fr-FR,fr;q=0.9" -o page.html "$URL_ACCUEIL"
-            curl -sS -L --max-time 20 -A "$UA" -H "Accept-Language: fr-FR,fr;q=0.9" -o event.html "$URL_MATCH"
+            C1=$(curl -sS -L --max-time 20 -A "$UA" -H "Accept-Language: fr-FR,fr;q=0.9" -o page.html -w "%{http_code}" "$URL_ACCUEIL")
+            C2=$(curl -sS -L --max-time 20 -A "$UA" -H "Accept-Language: fr-FR,fr;q=0.9" -o event.html -w "%{http_code}" "$URL_MATCH")
+            S1=$(wc -c < page.html)
+            S2=$(wc -c < event.html)
             RESULTAT=$(python3 check.py)
             RC=$?
-            echo "$(date +%H:%M:%S) - $RESULTAT"
+            echo "$(date +%H:%M:%S) - HTTP $C1/$C2 - octets $S1/$S2 - $RESULTAT"
             if [ "$RC" -eq 2 ]; then
               AVEUGLE=$((AVEUGLE + 1))
             else
@@ -97,7 +99,11 @@ jobs:
             if [ "$AVEUGLE" -ge "$SEUIL_AVEUGLE" ] && [ "$PREVENU" -eq 0 ]; then
               PREVENU=1
               echo "Surveillance aveugle depuis $AVEUGLE verifications : avertissement envoye"
+              echo "Debut reponse accueil : $(head -c 200 page.html | tr '\n' ' ')"
+              echo "Debut reponse match : $(head -c 200 event.html | tr '\n' ' ')"
               envoyer "ATTENTION : la surveillance ne lit plus correctement la billetterie depuis plusieurs minutes. Regarde les journaux GitHub." > /dev/null
+              echo "Redemarrage sur un nouveau serveur"
+              break
             fi
             if [ "$RC" -eq 10 ] || [ "$RC" -eq 11 ]; then
               if [ "$RC" -eq 10 ]; then
